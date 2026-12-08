@@ -1,0 +1,36 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+
+# uv (uv.lock and .python-version stay tracked)
+.venv/
+
+# Secrets (.env.example stays committable)
+.env
+
+# Tooling
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Test output
+test-results/
+reports/
+
+# Local databases
+*.db
+
+# Claude Code personal settings
+.claude/settings.local.json
+
+# OS / IDE
+Thumbs.db
+.DS_Store
+.idea/
+.vscode/
+
+# TODO: add the bug answer key path here once its filename/location is decided
