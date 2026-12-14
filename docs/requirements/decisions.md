@@ -29,6 +29,10 @@ Source of truth for updating the user stories. Format: `Question → Decision �
 - What does the API return for an invalid transition or an unknown status value? → Invalid status transitions return 409; an unknown status value returns 422 → US-06
 - How do search, filters and sorting work? → Search is a case-insensitive partial match on title only; search and filters combine with AND; results sort by due date ascending, tasks without a due date appear last, and task ID breaks ties → US-08
 - How does pagination behave, and what does the response include? → Pagination returns 10 items per page; a page past the end returns an empty item list; invalid page, status, or priority values return 422; responses include `page`, `per_page`, and `total` → US-08
+- What does the API return for a failed or locked-account login? → Failed-credential and locked-account login attempts return API 401 and use the same generic error → US-02
+- What does the UI show after a failed login? → After a failed login, the UI stays on `/login`, displays the generic error, and keeps the email field filled → US-02
+- Do failed attempts during an active lockout extend it? → Failed attempts made during an active lockout do not extend the lockout → US-02
+- How is the session inactivity timeout configured? → Session inactivity timeout uses `SESSION_IDLE_SECONDS`, defaults to 1800 seconds, and can be set to 2 seconds in tests → US-02
 - What else happens when a user is deactivated? → Deactivation immediately invalidates existing sessions; tasks remain visible to admins; admins cannot deactivate themselves; reactivation is out of scope → US-02, US-03
 - What is the delete confirmation, and what does fetching a deleted task return? → The delete confirmation is an in-page modal with confirm and cancel actions; after deletion, fetching the task by ID returns 404 → US-07
 - How is test data created, and what does the reset endpoint seed? → Tests create task data through the API; `/api/test/reset` seeds the admin and two regular users but no tasks → overview.md, US-03, US-04, US-08

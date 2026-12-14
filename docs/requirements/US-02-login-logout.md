@@ -17,7 +17,8 @@ As a registered user, I want to log in and log out securely, so that I can acces
 
    **Given** a registered user  
    **When** the user submits a wrong password for their email address, or an email address that is not registered  
-   **Then** the login fails with the same generic error in both cases, without revealing which credential was wrong  
+   **Then** `POST /api/auth/login` returns 401 with the same generic error in both cases, without revealing which credential was wrong  
+   **And** in the UI, the user stays on `/login`, the generic error is displayed, and the email field keeps the entered value  
    **And** no session is established: a following `GET /api/tasks` returns 401.
 
 3. **Missing required fields**
@@ -33,18 +34,20 @@ As a registered user, I want to log in and log out securely, so that I can acces
    **When** the user submits the correct credentials  
    **Then** login succeeds and the user receives a `taskflow_session` cookie.
 
-5. **Account lockout on the fifth failed attempt**
+5. **Lockout after the fifth consecutive failure**
 
    **Given** a user has made 4 consecutive failed login attempts  
-   **When** the user submits incorrect credentials for the fifth time  
-   **Then** the account is locked for `LOCKOUT_SECONDS` seconds (default 300).
-
-6. **Correct password denied during lockout**
-
-   **Given** the account is locked  
-   **When** the user submits the correct credentials before `LOCKOUT_SECONDS` have passed  
-   **Then** login is denied with the same generic error used for bad credentials  
+   **When** the user submits incorrect credentials for the fifth time, starting the lockout  
+   **And** then submits the correct credentials before `LOCKOUT_SECONDS` have passed  
+   **Then** `POST /api/auth/login` returns 401 with the same generic error used for bad credentials  
+   **And** in the UI, the user stays on `/login`, the generic error is displayed, and the email field keeps the entered value  
    **And** no session is established: a following `GET /api/tasks` returns 401.
+
+6. **Failed attempts during lockout do not extend it**
+
+   **Given** the account was locked by a fifth consecutive failed attempt (tests may set `LOCKOUT_SECONDS` to 2)  
+   **When** further failed attempts are made during the lockout, and the user submits the correct credentials once `LOCKOUT_SECONDS` have passed since the lockout started  
+   **Then** login succeeds and the user receives a `taskflow_session` cookie.
 
 7. **Login at lockout expiry**
 
@@ -84,7 +87,7 @@ As a registered user, I want to log in and log out securely, so that I can acces
 
 13. **Session expires after inactivity**
 
-    **Given** an authenticated session with no requests for 30 minutes  
+    **Given** an authenticated session with no requests for `SESSION_IDLE_SECONDS` (default 1800 seconds; tests may set it to 2)  
     **When** a request is sent to an authenticated API endpoint with that session's cookie  
     **Then** the API returns 401.
 
@@ -98,13 +101,16 @@ As a registered user, I want to log in and log out securely, so that I can acces
 ## Validation rules
 
 - Email address and password are required to log in; a missing value is a validation error (API 422).
-- A wrong password, an unregistered email and a login during lockout all produce the same generic login error.
+- A wrong password, an unregistered email and a login during lockout all return API 401 with the same generic login error.
+- After a failed login, the UI stays on `/login`, displays the generic error, and keeps the email field filled.
 - Failed attempts are counted per account. Attempts for unregistered emails do not lock any account.
 - Five consecutive failed attempts lock the account for `LOCKOUT_SECONDS` (default 300 seconds; tests may set it to 2).
+- Failed attempts made during an active lockout do not extend it.
 - A successful login resets the failed-attempt counter.
 - Lockout applies to admin and regular user accounts.
 - During lockout, even the correct password is denied. Login succeeds at the exact lockout expiry.
-- Successful login sets the `taskflow_session` cookie: `HttpOnly`, `SameSite=Lax`, `Secure` in production, expiring after 30 minutes of inactivity.
+- Successful login sets the `taskflow_session` cookie: `HttpOnly`, `SameSite=Lax`, `Secure` in production.
+- The session expires after `SESSION_IDLE_SECONDS` of inactivity (default 1800 seconds, that is 30 minutes; tests may set it to 2).
 - Logout ends the session and clears or invalidates its cookie.
 - Unauthenticated or expired-session API requests return 401.
 - A deactivated user cannot log in, and their existing sessions are invalidated immediately.
@@ -121,9 +127,7 @@ As a registered user, I want to log in and log out securely, so that I can acces
 
 ## Open questions
 
-- What status code does `POST /api/auth/login` return for bad credentials and during lockout?
-- What visible result does the UI show for a failed login, a missing field, or a locked account?
+- What visible result does the UI show when the email address or password is missing?
 - What does the UI do when a session has ended or expired (for example, redirect or message)?
-- What response does a deactivated user get when logging in: the same generic error, or a different one?
-- Do further failed attempts during lockout count, or extend the lockout?
-- Can the 30-minute inactivity timeout be shortened in the test environment?
+- What response does a deactivated user get when logging in: the same 401 and generic error, or a different one?
+- After a lockout expires, does the failed-attempt counter start again from zero?
