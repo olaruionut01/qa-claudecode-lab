@@ -9,58 +9,88 @@ As a logged-in user, I want to move my tasks through a defined status flow, so t
 1. **Start a task**
 
    **Given** a task in To Do  
-   **When** the owner changes its status to In Progress via the UI or `PATCH /api/tasks/{id}/status`  
-   **Then** the status becomes In Progress.
+   **When** the owner changes its status to In Progress via the UI or `PATCH /api/tasks/{id}/status` with `in_progress`  
+   **Then** the status becomes `in_progress`.
 
 2. **Complete a task**
 
    **Given** a task in In Progress  
-   **When** the owner changes its status to Done  
-   **Then** the status becomes Done.
+   **When** the owner changes its status to Done (`done`)  
+   **Then** the status becomes `done`.
 
 3. **Reopen a task**
 
    **Given** a task in Done  
-   **When** the owner changes its status to To Do  
-   **Then** the status becomes To Do.
+   **When** the owner changes its status to To Do (`todo`)  
+   **Then** the status becomes `todo`.
 
-4. **No jump from To Do to Done**
+4. **Move a task back to To Do**
+
+   **Given** a task in In Progress  
+   **When** the owner changes its status to To Do (`todo`)  
+   **Then** the status becomes `todo`.
+
+5. **No jump from To Do to Done**
 
    **Given** a task in To Do  
-   **When** the owner tries to change its status directly to Done via the UI or `PATCH /api/tasks/{id}/status`  
-   **Then** the change is rejected and the status stays To Do.
+   **When** the owner sends `PATCH /api/tasks/{id}/status` with `done`  
+   **Then** the API returns 409 and the status stays `todo`.
 
-5. **Same rules in UI and API**
+6. **Other unlisted transitions are rejected**
+
+   **Given** a task in Done, or a task in any status  
+   **When** the owner requests Done to In Progress, or a change to the same status (To Do to To Do, In Progress to In Progress, Done to Done)  
+   **Then** the API returns 409 and the status is unchanged.
+
+7. **Unknown status value**
+
+   **Given** a task in any status  
+   **When** the owner sends `PATCH /api/tasks/{id}/status` with a value other than `todo`, `in_progress` or `done`  
+   **Then** the API returns 422 and the status is unchanged.
+
+8. **Status changes only through the status endpoint**
 
    **Given** a task in To Do  
-   **When** a direct change to Done is attempted through the UI and through the API  
-   **Then** both reject it and the status stays To Do.
+   **When** the owner sends `PUT /api/tasks/{id}` with a different status value  
+   **Then** the status stays `todo` (US-05).
+
+9. **Regular non-owner cannot change status**
+
+   **Given** a regular `user` and a task owned by a different user  
+   **When** the user sends `PATCH /api/tasks/{id}/status`  
+   **Then** the API returns 404 and the status is unchanged.
+
+10. **Same rule in the UI**
+
+    **Given** a task in To Do  
+    **When** a direct change to Done is attempted through the UI  
+    **Then** the status stays `todo`, as returned by `GET /api/tasks/{id}`.
 
 ## Validation rules
 
-- Statuses: To Do, In Progress, Done.
-- Allowed transitions (stated in overview.md):
+- Statuses: To Do, In Progress, Done (API values `todo`, `in_progress`, `done`).
+- New tasks start as `todo`.
+- Allowed transitions:
   - To Do → In Progress
   - In Progress → Done
   - Done → To Do
-- Forbidden transition (stated in overview.md):
+  - In Progress → To Do
+- Every other transition is rejected with 409, including:
   - To Do → Done
-- No other transitions are defined yet. In Progress → To Do, Done → In Progress, changes to the same status, and invalid status values are open questions (see below). They are neither allowed nor forbidden by this story.
-- Users can change status only on their own tasks (US-03).
+  - Done → In Progress
+  - Same-status transitions (To Do → To Do, In Progress → In Progress, Done → Done)
+- An unknown status value returns 422.
+- Status changes only through `PATCH /api/tasks/{id}/status`; `PUT /api/tasks/{id}` cannot change status.
+- A regular `user` can change status only on their own tasks; another user's task returns 404 (US-03).
 
 ## Out of scope
 
 - Creating and editing other task fields (US-05).
 - Dashboard counts (US-04).
-- Exact error message text and visual design.
+- Exact error message text and visual design (deferred).
+- Detailed JSON success-response schemas (deferred to the OpenAPI contract).
 
 ## Open questions
 
-- Is In Progress → To Do allowed?
-- Is Done → In Progress allowed?
-- What happens when the new status equals the current status (To Do → To Do, In Progress → In Progress, Done → Done)?
-- What happens when an invalid or unknown status value is sent?
-- What is the initial status of a new task?
-- Can status also be changed through `PUT /api/tasks/{id}`, and are the same transition rules applied there?
-- What does the API return for a rejected transition (status code, body)?
-- In the UI, are disallowed transitions hidden, disabled, or shown and then rejected?
+- Can an admin change the status of another user's task? (decisions.md grants admins view, edit and delete only.)
+- In the UI, are disallowed transitions hidden, disabled, or shown and then rejected, and what visible result does the user see?
